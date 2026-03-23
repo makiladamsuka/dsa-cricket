@@ -76,10 +76,10 @@ void displayScorecard(ScorecardNode *top)
                 s->fall_of_wicket_score, s->wicket_number, s->fall_of_wicket_over);
         }
         else if (strcmp(s->dismissal_type,"Caught") == 0){
-            printf("  %-3d %-22s %5d %5d %3d %3d %6.1f  c %s b %s\n",
+            printf("  %-3d %-22s %5d %5d %3d %3d %6.1f  b %s c %s\n",
                 s->wicket_number, s->name,
                 s->runs_scored, s->balls_faced, s->fours, s->sixes,
-                s->strike_rate, s->fielder, s->dismissed_by);
+                s->strike_rate, s->dismissed_by, s->fielder);
             printf("       "C_WHITE"FOW: %d/%d (%.1f ov)\n"C_RESET,
                 s->fall_of_wicket_score, s->wicket_number, s->fall_of_wicket_over);
         }

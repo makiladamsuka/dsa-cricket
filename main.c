@@ -270,17 +270,39 @@ static void handle_wicket(void)
     fgets(how, 40, stdin); how[strcspn(how,"\n")] = 0;
     
     int runs = 0;
-    if (strstr(how, "Caught") || strstr(how, "RunOut") || strstr(how, "Stumped"))
+    char pname[50], pach = 'n';
+    Playing11Node *cur;
+    if (strstr(how, "Caught") || strstr(how, "RunOut"))
     {
-        printf("  Fielder name: ");
-        fgets(fielder, 50, stdin);
-        fielder[strcspn(fielder, "\n")] = 0;
+        while(1){
+            cur = bowling_xi;
+            printf("  Fielder name: ");
+            fgets(fielder, 50, stdin);
+            fielder[strcspn(fielder, "\n")] = 0;
+            while (cur != NULL) {
+                if (strcmp(cur->name, fielder) == 0) {
+                    break;
+                }
+                cur = cur->next;
+            }
+            if (cur == NULL) {
+                printf(C_RED "  Invalid selection.\n" C_RESET);
+            } 
+            else {
+                break; 
+            }
+        }
         /* Runs before wicket (e.g. last ball had 1 run before catch) */
         if (strstr(how, "RunOut")){
+            printf("  Player that got out: ");
+            fgets(pname, 50, stdin);
+            pname[strcspn(pname, "\n")] = 0;
             printf("  Runs scored on this ball (usually 0): ");
             scanf("%d", &runs);
-            getchar();
         }
+        printf("  Pass Each Other(y/n): ");
+        scanf(" %c", &pach);
+        getchar();
     }
 
     /* §5 — push wicket ball */
@@ -290,13 +312,24 @@ static void handle_wicket(void)
         addRuns(&sb, runs);
         recordDelivery(striker, runs);
     }
-
-    float sr = (striker->balls > 0) ? (striker->runs * 100.0f / striker->balls) : 0.0f;
+    int player_position = 0;
+    BatsmanNode   *temp = striker;
+    if (strstr(how, "RunOut")){
+        if (strstr(striker->name, pname)){
+            temp = striker;
+            player_position = 0;
+        }
+        else{
+            temp = striker->next;
+            player_position = 1;
+        }
+    }
+    float sr = (temp->balls > 0) ? (temp->runs * 100.0f / temp->balls) : 0.0f;
     float overs_f = sb.overs + sb.balls_this_over / 10.0f;
 
     /* §6 — record dismissal */
-    pushDismissal(&scorecard, striker->name,
-                  striker->runs, striker->balls, striker->fours, striker->sixes, sr,
+    pushDismissal(&scorecard, temp->name,
+                  temp->runs, temp->balls, temp->fours, temp->sixes, sr,
                   how, cur_over.name, fielder,
                   sb.total_runs, overs_f, sb.wickets + 1);
 
@@ -305,13 +338,13 @@ static void handle_wicket(void)
     
     char result[160];
     snprintf(result, sizeof(result), C_RED "WICKET! %s - %s" C_RESET,
-             striker->name, how);
+             temp->name, how);
     setLastBall(&sb, result);
 
     printf(C_RED "\n  *** WICKET! %d down ***\n" C_RESET, sb.wickets);
 
     /* §3 — mark out, find next */
-    markOut(batting_xi, striker->name);
+    markOut(batting_xi, temp->name);
     Playing11Node *next = nextBatsman(batting_xi);
     if (!next) {
         printf(C_RED "  All out!\n" C_RESET);
@@ -320,19 +353,30 @@ static void handle_wicket(void)
     }
     next->has_batted = 1;
 
-    /* §4 — replace dismissed batsman with the next one */
-    BatsmanNode *new_bat = makeBatsman(next->name, 1);
-    /* non-striker stays; link new batsman in */
-    BatsmanNode *nonstriker = striker->next;
-    new_bat->next = nonstriker;
-    nonstriker->next = new_bat;
-    free(striker);
-    striker = new_bat;
+    if (player_position == 0){
+        /* §4 — replace dismissed batsman with the next one */
+        BatsmanNode *new_bat = makeBatsman(next->name, 1);
+        /* non-striker stays; link new batsman in */
+        BatsmanNode *nonstriker = temp->next;
+        new_bat->next = nonstriker;
+        nonstriker->next = new_bat;
+        free(temp);
+        striker = new_bat;
+    }
+    else{
+        BatsmanNode *new_bat = makeBatsman(next->name, 0);
+        striker->next = new_bat;
+        new_bat->next = striker;
+        free(temp);
+        striker = striker;
+    }
 
     /* For run outs, strike doesn't always rotate by default depending on crossing, 
        but if it's an odd number of runs, they naturally rotated before the wicket. 
        We handle odd runs rotation: */
     if (runs % 2 != 0) striker = rotateStrike(striker);
+
+    if (pach == 'y') striker = rotateStrike(striker);
 
     printf(C_BGREEN "  %s comes in.\n" C_RESET, next->name);
 }
